@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vprodb
+  labels:
+    app: vprodb
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vprodb
+  template:
+    metadata:
+      labels:
+        app: vprodb
+    spec:
+      containers:
+        - name: vprodb
+          image: kubersami/vprofiledb
+          volumeMounts:
+            - name: vpro-db-data # Name of the volume mount of 3Gb Storage.
+              mountPath: /var/lib/mysql # Path to the mount point
+          ports:
+            - name: vprodb-port
+              containerPort: 3306
+          env:
+            - name: MYSQL_ROOT_PASSWORD # MySQL Root Password
+              valueFrom: # Pulling the value from secret
+                secretKeyRef: # Specifying the secret
+                  name: app-secret # Name of the secret
+                  key: db-pass # Key of the secret
+      volumes:
+        - name: vpro-db-data
+          persistentVolumeClaim: # Specifying the persistent volume claim that was already created
+            claimName: db-pv-claim # Name of the persistent volume claim
+
+      initContainers: # The Init container will remove the lost+found directory. to make it empty for the mysql . lost+found is created while formatting the pv to xfs filesystem.
+        - name: busybox
+          image: busybox:latest
+          args: ["rm", "-rf", "/var/lib/mysql/lost+found"]
+          volumeMounts:
+            - name: vpro-db-data
+              mountPath: /var/lib/mysql
